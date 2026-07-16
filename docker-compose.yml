@@ -1,0 +1,122 @@
+services:
+  ai-gateway:
+    build:
+      context: ./apps/ai-gateway
+    environment:
+      APP_ENV: local
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      DATABASE_URL: postgresql+asyncpg://ai_gateway:ai_gateway@postgres:5432/ai_gateway
+      REDIS_URL: redis://redis:6379/0
+      API_KEY_SECRET: ${API_KEY_SECRET:-local-development-secret}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-local-admin-key}
+      ALLOWED_API_KEYS: ${ALLOWED_API_KEYS:-tenant-a-key:tenant-a,tenant-b-key:tenant-b}
+      DATABASE_API_KEYS_ENABLED: ${DATABASE_API_KEYS_ENABLED:-false}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      DEFAULT_RATE_LIMIT_PER_MINUTE: ${DEFAULT_RATE_LIMIT_PER_MINUTE:-60}
+      RATE_LIMIT_FAIL_OPEN: ${RATE_LIMIT_FAIL_OPEN:-false}
+      DEFAULT_PROVIDER: ${DEFAULT_PROVIDER:-mock}
+      OPENAI_MODEL_PREFIXES: ${OPENAI_MODEL_PREFIXES:-gpt-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL_PREFIXES: ${OLLAMA_MODEL_PREFIXES:-medgemma,llama,mistral,qwen,gemma,phi,deepseek,codellama}
+      RAG_RUNTIME_BASE_URL: ${RAG_RUNTIME_BASE_URL:-http://rag-runtime:8010}
+      PROVIDER_TIMEOUT_SECONDS: ${PROVIDER_TIMEOUT_SECONDS:-180}
+      ENABLE_PROVIDER_FALLBACK: ${ENABLE_PROVIDER_FALLBACK:-false}
+      PROVIDER_MAX_RETRIES: ${PROVIDER_MAX_RETRIES:-2}
+      PROVIDER_RETRY_BACKOFF_SECONDS: ${PROVIDER_RETRY_BACKOFF_SECONDS:-0.2}
+      REQUEST_LOGGING_ENABLED: ${REQUEST_LOGGING_ENABLED:-false}
+      READINESS_CHECK_DEPENDENCIES: ${READINESS_CHECK_DEPENDENCIES:-true}
+      MAX_PROMPT_CHARACTERS: ${MAX_PROMPT_CHARACTERS:-12000}
+      BLOCKED_PROMPT_KEYWORDS: ${BLOCKED_PROMPT_KEYWORDS:-}
+      API_KEY_HASH_ITERATIONS: ${API_KEY_HASH_ITERATIONS:-120000}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://127.0.0.1:8080}
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+      - redis
+      - rag-runtime
+
+  rag-runtime:
+    build:
+      context: ./apps/rag-runtime
+    environment:
+      APP_ENV: local
+      CHUNK_SIZE_CHARACTERS: ${RAG_CHUNK_SIZE_CHARACTERS:-800}
+      CHUNK_OVERLAP_CHARACTERS: ${RAG_CHUNK_OVERLAP_CHARACTERS:-120}
+      EMBEDDING_DIMENSIONS: ${RAG_EMBEDDING_DIMENSIONS:-64}
+      DEFAULT_TOP_K: ${RAG_DEFAULT_TOP_K:-4}
+      MAX_DOCUMENT_CHARACTERS: ${RAG_MAX_DOCUMENT_CHARACTERS:-50000}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://127.0.0.1:8080}
+    ports:
+      - "8010:8010"
+
+  web-console:
+    build:
+      context: ./apps/web-console
+      args:
+        VITE_GATEWAY_URL: ${WEB_CONSOLE_GATEWAY_URL:-http://localhost:8000}
+        VITE_RAG_RUNTIME_URL: ${WEB_CONSOLE_RAG_RUNTIME_URL:-http://localhost:8010}
+    ports:
+      - "${WEB_CONSOLE_PORT:-5173}:80"
+    depends_on:
+      - ai-gateway
+      - rag-runtime
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ai_gateway
+      POSTGRES_PASSWORD: ai_gateway
+      POSTGRES_DB: ai_gateway
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+    volumes:
+      - ./infra/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    ports:
+      - "3000:3000"
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    profiles:
+      - local-ui
+    environment:
+      OLLAMA_BASE_URL: ${OPEN_WEBUI_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    ports:
+      - "${OPEN_WEBUI_PORT:-3001}:8080"
+    volumes:
+      - open-webui-data:/app/backend/data
+    restart: unless-stopped
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.114.0
+    command:
+      - --config=/etc/otelcol/config.yaml
+    volumes:
+      - ./infra/observability/otel-collector-config.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+
+volumes:
+  postgres-data:
+  open-webui-data:

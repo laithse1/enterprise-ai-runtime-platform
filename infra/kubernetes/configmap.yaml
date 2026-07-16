@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ai-gateway-config
+  namespace: ai-platform
+data:
+  APP_ENV: "local-kubernetes"
+  DATABASE_URL: "postgresql+asyncpg://ai_gateway:ai_gateway@postgres:5432/ai_gateway"
+  REDIS_URL: "redis://redis:6379/0"
+  OTEL_EXPORTER_OTLP_ENDPOINT: ""
+  DEFAULT_RATE_LIMIT_PER_MINUTE: "60"
+  RATE_LIMIT_FAIL_OPEN: "false"
+  DATABASE_API_KEYS_ENABLED: "false"
+  DEFAULT_PROVIDER: "mock"
+  OPENAI_MODEL_PREFIXES: "gpt-"
+  OLLAMA_BASE_URL: "http://ollama:11434"
+  OLLAMA_MODEL_PREFIXES: "medgemma,llama,mistral,qwen,gemma,phi,deepseek,codellama"
+  PROVIDER_TIMEOUT_SECONDS: "30"
+  ENABLE_PROVIDER_FALLBACK: "false"
+  PROVIDER_MAX_RETRIES: "2"
+  PROVIDER_RETRY_BACKOFF_SECONDS: "0.2"
+  REQUEST_LOGGING_ENABLED: "false"
+  READINESS_CHECK_DEPENDENCIES: "true"
+  MAX_PROMPT_CHARACTERS: "12000"
+  BLOCKED_PROMPT_KEYWORDS: ""
+  API_KEY_HASH_ITERATIONS: "120000"

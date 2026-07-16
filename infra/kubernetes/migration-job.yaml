@@ -1,0 +1,31 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ai-gateway-migrations
+  namespace: ai-platform
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app: ai-gateway-migrations
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: alembic
+          image: ai-gateway:local
+          imagePullPolicy: IfNotPresent
+          workingDir: /app
+          command: ["python", "-m", "alembic", "upgrade", "head"]
+          envFrom:
+            - configMapRef:
+                name: ai-gateway-config
+            - secretRef:
+                name: ai-gateway-secrets
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi

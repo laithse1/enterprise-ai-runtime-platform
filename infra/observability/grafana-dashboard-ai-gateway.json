@@ -1,0 +1,64 @@
+{
+  "title": "AI Gateway Overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "tags": ["ai-gateway", "llmops"],
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Request Volume",
+      "targets": [
+        {
+          "expr": "sum(rate(ai_gateway_requests_total[5m])) by (tenant_id, provider)"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Latency p95",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(ai_gateway_request_latency_ms_bucket[5m])) by (le, provider))"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Provider Errors",
+      "targets": [
+        {
+          "expr": "sum(rate(ai_gateway_provider_errors_total[5m])) by (provider, code)"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8}
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Token Usage",
+      "targets": [
+        {
+          "expr": "sum(rate(ai_gateway_tokens_total[5m])) by (tenant_id, provider, kind)"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8}
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Rate-Limited Requests",
+      "targets": [
+        {
+          "expr": "sum(rate(ai_gateway_rate_limited_total[5m])) by (tenant_id)"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 16}
+    }
+  ]
+}
