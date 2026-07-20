@@ -87,11 +87,28 @@ Initial control-plane endpoints:
 - `PUT /admin/tenants/{tenant_id}`
 - `POST /admin/tenants/{tenant_id}/api-keys`
 - `GET /admin/tenants/{tenant_id}/api-keys`
+- `GET /admin/tenants/{tenant_id}/onyx-config`
+- `PUT /admin/tenants/{tenant_id}/onyx-config`
 - `POST /admin/api-keys/{key_id}/revoke`
 - `GET /admin/model-configs`
 - `PUT /admin/model-configs/{model}`
 
 API keys created by the admin API are returned once at creation time. The database stores only a salted PBKDF2 hash and a non-secret key prefix.
+
+Tenant Onyx config stores optional enterprise-search routing defaults:
+
+```json
+{
+  "base_url": "https://your-self-hosted-onyx.example.com",
+  "api_key_secret_ref": "env:ONYX_TENANT_A_API_KEY",
+  "document_sets": ["platform", "security"],
+  "source_types": ["github", "confluence"],
+  "deep_research_enabled": false,
+  "is_enabled": true
+}
+```
+
+The database stores the secret reference, not the Onyx credential. The local resolver supports `env:VARIABLE_NAME`; production deployments can replace the resolver with Vault, AWS Secrets Manager, GCP Secret Manager, Azure Key Vault, or another managed secret backend. Document-set and source-type values are applied as defaults for `/v1/onyx/chat` when the request does not include those filters.
 
 ## Local Ollama Models
 

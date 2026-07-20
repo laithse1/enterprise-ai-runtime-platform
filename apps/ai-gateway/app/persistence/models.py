@@ -50,6 +50,25 @@ class ModelConfig(Base):
     )
 
 
+class OnyxTenantConfig(Base):
+    __tablename__ = "onyx_tenant_configs"
+
+    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    base_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    api_key_secret_ref: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    document_sets_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    source_types_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    deep_research_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+
 class AIRequest(Base):
     __tablename__ = "ai_requests"
 

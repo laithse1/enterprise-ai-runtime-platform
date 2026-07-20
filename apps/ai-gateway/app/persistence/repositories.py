@@ -10,7 +10,7 @@ from app.core.config import Settings
 from app.core.key_management import generate_api_key, hash_api_key, verify_api_key
 from app.models.request_models import ChatCompletionRequest
 from app.models.response_models import Usage
-from app.persistence.models import AIRequest, APIKey, ModelConfig, Tenant
+from app.persistence.models import AIRequest, APIKey, ModelConfig, OnyxTenantConfig, Tenant
 
 
 @dataclass(frozen=True)
@@ -160,7 +160,77 @@ class ModelConfigRepository:
         return config
 
 
+class OnyxTenantConfigRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def get_config(self, tenant_id: str) -> OnyxTenantConfig | None:
+        return await self.session.get(OnyxTenantConfig, tenant_id)
+
+    async def upsert_config(
+        self,
+        tenant_id: str,
+        base_url: str | None,
+        api_key_secret_ref: str | None,
+        document_sets: list[str],
+        source_types: list[str],
+        deep_research_enabled: bool,
+        is_enabled: bool,
+    ) -> OnyxTenantConfig:
+        config = await self.get_config(tenant_id)
+        if config is None:
+            config = OnyxTenantConfig(tenant_id=tenant_id)
+            self.session.add(config)
+
+        config.base_url = _normalize_optional_string(base_url)
+        config.api_key_secret_ref = _normalize_optional_string(api_key_secret_ref)
+        config.document_sets_json = json.dumps(_normalize_string_list(document_sets))
+        config.source_types_json = json.dumps(_normalize_string_list(source_types))
+        config.deep_research_enabled = deep_research_enabled
+        config.is_enabled = is_enabled
+
+        await self.session.commit()
+        await self.session.refresh(config)
+        return config
+
+    @staticmethod
+    def document_sets(config: OnyxTenantConfig | None) -> list[str]:
+        return _load_string_list(config.document_sets_json if config else "[]")
+
+    @staticmethod
+    def source_types(config: OnyxTenantConfig | None) -> list[str]:
+        return _load_string_list(config.source_types_json if config else "[]")
+
+
 def _is_expired(expires_at: datetime) -> bool:
     if expires_at.tzinfo is None:
         return expires_at <= datetime.utcnow()
     return expires_at <= datetime.now(timezone.utc)
+
+
+def _normalize_optional_string(value: str | None) -> str | None:
+    if value is None:
+        return None
+    stripped = value.strip()
+    return stripped or None
+
+
+def _normalize_string_list(values: list[str]) -> list[str]:
+    seen: set[str] = set()
+    normalized: list[str] = []
+    for value in values:
+        item = value.strip()
+        if item and item not in seen:
+            normalized.append(item)
+            seen.add(item)
+    return normalized
+
+
+def _load_string_list(raw: str) -> list[str]:
+    try:
+        values = json.loads(raw)
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(values, list):
+        return []
+    return [value for value in values if isinstance(value, str) and value.strip()]

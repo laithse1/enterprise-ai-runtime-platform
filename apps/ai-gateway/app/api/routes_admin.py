@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,11 +11,14 @@ from app.models.admin_models import (
     APIKeyResponse,
     ModelConfigResponse,
     ModelConfigUpsertRequest,
+    OnyxTenantConfigResponse,
+    OnyxTenantConfigUpsertRequest,
     TenantResponse,
     TenantUpsertRequest,
 )
 from app.persistence.db import get_session
-from app.persistence.repositories import APIKeyRepository, ModelConfigRepository, TenantRepository
+from app.persistence.models import OnyxTenantConfig
+from app.persistence.repositories import APIKeyRepository, ModelConfigRepository, OnyxTenantConfigRepository, TenantRepository
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
@@ -73,6 +78,59 @@ async def list_api_keys(
     return [APIKeyResponse.model_validate(key, from_attributes=True) for key in keys]
 
 
+@router.get("/tenants/{tenant_id}/onyx-config", response_model=OnyxTenantConfigResponse)
+async def get_onyx_tenant_config(
+    tenant_id: str,
+    session: AsyncSession = Depends(get_session),
+) -> OnyxTenantConfigResponse:
+    tenant = await TenantRepository(session).get_tenant(tenant_id)
+    if tenant is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "tenant_not_found", "message": "Tenant does not exist."},
+        )
+    config = await OnyxTenantConfigRepository(session).get_config(tenant_id)
+    if config is None:
+        now = datetime.now(timezone.utc)
+        return OnyxTenantConfigResponse(
+            tenant_id=tenant_id,
+            base_url=None,
+            api_key_secret_ref=None,
+            has_secret_ref=False,
+            document_sets=[],
+            source_types=[],
+            deep_research_enabled=False,
+            is_enabled=False,
+            created_at=now,
+            updated_at=now,
+        )
+    return _onyx_config_response(config)
+
+
+@router.put("/tenants/{tenant_id}/onyx-config", response_model=OnyxTenantConfigResponse)
+async def upsert_onyx_tenant_config(
+    tenant_id: str,
+    payload: OnyxTenantConfigUpsertRequest,
+    session: AsyncSession = Depends(get_session),
+) -> OnyxTenantConfigResponse:
+    tenant = await TenantRepository(session).get_tenant(tenant_id)
+    if tenant is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "tenant_not_found", "message": "Tenant does not exist."},
+        )
+    config = await OnyxTenantConfigRepository(session).upsert_config(
+        tenant_id=tenant_id,
+        base_url=payload.base_url,
+        api_key_secret_ref=payload.api_key_secret_ref,
+        document_sets=payload.document_sets,
+        source_types=payload.source_types,
+        deep_research_enabled=payload.deep_research_enabled,
+        is_enabled=payload.is_enabled,
+    )
+    return _onyx_config_response(config)
+
+
 @router.post("/api-keys/{key_id}/revoke", response_model=APIKeyResponse)
 async def revoke_api_key(
     key_id: str,
@@ -112,3 +170,18 @@ async def upsert_model_config(
         max_tokens_limit=payload.max_tokens_limit,
     )
     return ModelConfigResponse.model_validate(config, from_attributes=True)
+
+
+def _onyx_config_response(config: OnyxTenantConfig) -> OnyxTenantConfigResponse:
+    return OnyxTenantConfigResponse(
+        tenant_id=config.tenant_id,
+        base_url=config.base_url,
+        api_key_secret_ref=config.api_key_secret_ref,
+        has_secret_ref=bool(config.api_key_secret_ref),
+        document_sets=OnyxTenantConfigRepository.document_sets(config),
+        source_types=OnyxTenantConfigRepository.source_types(config),
+        deep_research_enabled=config.deep_research_enabled,
+        is_enabled=config.is_enabled,
+        created_at=config.created_at,
+        updated_at=config.updated_at,
+    )

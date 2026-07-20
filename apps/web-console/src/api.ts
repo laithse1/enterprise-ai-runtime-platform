@@ -67,11 +67,43 @@ export type DeveloperAgentResponse = {
   latency_ms: number;
 };
 
+export type OnyxCitation = {
+  title: string;
+  source_type: string | null;
+  link: string | null;
+  document_id: string | null;
+  metadata: Record<string, unknown>;
+};
+
+export type OnyxChatResponse = {
+  request_id: string;
+  tenant_id: string;
+  provider: string;
+  answer: string;
+  citations: OnyxCitation[];
+  message_id: number | null;
+  chat_session_id: string | null;
+  latency_ms: number;
+};
+
 export type Tenant = {
   id: string;
   name: string;
   is_active: boolean;
   created_at: string;
+};
+
+export type OnyxTenantConfig = {
+  tenant_id: string;
+  base_url: string | null;
+  api_key_secret_ref: string | null;
+  has_secret_ref: boolean;
+  document_sets: string[];
+  source_types: string[];
+  deep_research_enabled: boolean;
+  is_enabled: boolean;
+  created_at: string;
+  updated_at: string;
 };
 
 const gatewayUrl = import.meta.env.VITE_GATEWAY_URL ?? "http://localhost:8000";
@@ -213,11 +245,84 @@ export async function runDeveloperAgent(params: {
   return parseResponse<DeveloperAgentResponse>(response);
 }
 
+export async function sendOnyxChat(params: {
+  apiKey: string;
+  tenantId: string;
+  userId: string;
+  message: string;
+  sourceTypes: string[];
+  documentSets: string[];
+  deepResearch: boolean;
+}): Promise<OnyxChatResponse> {
+  const searchFilters: Record<string, unknown> = {};
+  if (params.sourceTypes.length > 0) {
+    searchFilters.source_type = params.sourceTypes;
+  }
+  if (params.documentSets.length > 0) {
+    searchFilters.document_set = params.documentSets;
+  }
+
+  const response = await fetch(`${gatewayUrl}/v1/onyx/chat`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-API-Key": params.apiKey
+    },
+    body: JSON.stringify({
+      tenant_id: params.tenantId,
+      user_id: params.userId,
+      message: params.message,
+      search_filters: searchFilters,
+      deep_research: params.deepResearch,
+      metadata: { surface: "web-console", workflow: "onyx_enterprise_search" }
+    })
+  });
+  return parseResponse<OnyxChatResponse>(response);
+}
+
 export async function listTenants(adminApiKey: string): Promise<Tenant[]> {
   const response = await fetch(`${gatewayUrl}/admin/tenants`, {
     headers: { "X-Admin-API-Key": adminApiKey }
   });
   return parseResponse<Tenant[]>(response);
+}
+
+export async function getOnyxTenantConfig(params: {
+  adminApiKey: string;
+  tenantId: string;
+}): Promise<OnyxTenantConfig> {
+  const response = await fetch(`${gatewayUrl}/admin/tenants/${encodeURIComponent(params.tenantId)}/onyx-config`, {
+    headers: { "X-Admin-API-Key": params.adminApiKey }
+  });
+  return parseResponse<OnyxTenantConfig>(response);
+}
+
+export async function saveOnyxTenantConfig(params: {
+  adminApiKey: string;
+  tenantId: string;
+  baseUrl: string;
+  apiKeySecretRef: string;
+  documentSets: string[];
+  sourceTypes: string[];
+  deepResearchEnabled: boolean;
+  isEnabled: boolean;
+}): Promise<OnyxTenantConfig> {
+  const response = await fetch(`${gatewayUrl}/admin/tenants/${encodeURIComponent(params.tenantId)}/onyx-config`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Admin-API-Key": params.adminApiKey
+    },
+    body: JSON.stringify({
+      base_url: params.baseUrl || null,
+      api_key_secret_ref: params.apiKeySecretRef || null,
+      document_sets: params.documentSets,
+      source_types: params.sourceTypes,
+      deep_research_enabled: params.deepResearchEnabled,
+      is_enabled: params.isEnabled
+    })
+  });
+  return parseResponse<OnyxTenantConfig>(response);
 }
 
 export const endpoints = {

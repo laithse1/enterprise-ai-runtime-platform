@@ -5,6 +5,7 @@ import {
   Bot,
   Brain,
   Database,
+  ExternalLink,
   Gauge,
   KeyRound,
   Layers3,
@@ -25,18 +26,24 @@ import {
   DeveloperAgentKind,
   DeveloperAgentResponse,
   IngestResponse,
+  OnyxChatResponse,
+  OnyxCitation,
+  OnyxTenantConfig,
   RagResponse,
   Tenant,
   endpoints,
+  getOnyxTenantConfig,
   healthCheck,
   ingestDocument,
   listTenants,
   runDeveloperAgent,
+  saveOnyxTenantConfig,
+  sendOnyxChat,
   sendChat,
   sendRagQuery
 } from "./api";
 
-type View = "dashboard" | "chat" | "knowledge" | "agents" | "admin";
+type View = "dashboard" | "chat" | "knowledge" | "onyx" | "agents" | "admin";
 type ServiceState = "checking" | "online" | "offline";
 
 const developerAgents: {
@@ -103,6 +110,11 @@ export function App() {
   const [domain, setDomain] = useState("it");
   const [chatResult, setChatResult] = useState<ChatResponse | null>(null);
   const [ragResult, setRagResult] = useState<RagResponse | null>(null);
+  const [onyxResult, setOnyxResult] = useState<OnyxChatResponse | null>(null);
+  const [onyxMessage, setOnyxMessage] = useState("What does our engineering knowledge base say about tenant isolation?");
+  const [onyxSourceTypes, setOnyxSourceTypes] = useState("github,confluence,slack");
+  const [onyxDocumentSets, setOnyxDocumentSets] = useState("platform");
+  const [onyxDeepResearch, setOnyxDeepResearch] = useState(false);
   const [ingestResult, setIngestResult] = useState<IngestResponse | null>(null);
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [agentResult, setAgentResult] = useState<DeveloperAgentResponse | null>(null);
@@ -192,6 +204,28 @@ export function App() {
     }
   }
 
+  async function runOnyx(event: FormEvent) {
+    event.preventDefault();
+    setBusy("onyx");
+    setError(null);
+    try {
+      const result = await sendOnyxChat({
+        apiKey,
+        tenantId,
+        userId,
+        message: onyxMessage,
+        sourceTypes: parseCsv(onyxSourceTypes),
+        documentSets: parseCsv(onyxDocumentSets),
+        deepResearch: onyxDeepResearch
+      });
+      setOnyxResult(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Onyx enterprise search failed.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function runIngest(event: FormEvent) {
     event.preventDefault();
     setBusy("ingest");
@@ -273,6 +307,7 @@ export function App() {
           <NavButton active={view === "dashboard"} icon={Gauge} label="Dashboard" onClick={() => setView("dashboard")} />
           <NavButton active={view === "chat"} icon={MessageSquareText} label="Chat & RAG" onClick={() => setView("chat")} />
           <NavButton active={view === "knowledge"} icon={BookOpen} label="Knowledge Base" onClick={() => setView("knowledge")} />
+          <NavButton active={view === "onyx"} icon={Database} label="Enterprise Search" onClick={() => setView("onyx")} />
           <NavButton active={view === "agents"} icon={Bot} label="Developer Agents" onClick={() => setView("agents")} />
           <NavButton active={view === "admin"} icon={KeyRound} label="Admin" onClick={() => setView("admin")} />
         </nav>
@@ -336,6 +371,25 @@ export function App() {
             onSubmit={runIngest}
           />
         )}
+        {view === "onyx" && (
+          <OnyxWorkspace
+            apiKey={apiKey}
+            setApiKey={setApiKey}
+            userId={userId}
+            setUserId={setUserId}
+            message={onyxMessage}
+            setMessage={setOnyxMessage}
+            sourceTypes={onyxSourceTypes}
+            setSourceTypes={setOnyxSourceTypes}
+            documentSets={onyxDocumentSets}
+            setDocumentSets={setOnyxDocumentSets}
+            deepResearch={onyxDeepResearch}
+            setDeepResearch={setOnyxDeepResearch}
+            busy={busy}
+            result={onyxResult}
+            onSubmit={runOnyx}
+          />
+        )}
         {view === "agents" && (
           <AgentWorkflows
             apiKey={apiKey}
@@ -357,7 +411,15 @@ export function App() {
           />
         )}
         {view === "admin" && (
-          <AdminPanel adminKey={adminKey} setAdminKey={setAdminKey} tenants={tenants} busy={busy} onRefresh={refreshTenants} />
+          <AdminPanel
+            adminKey={adminKey}
+            setAdminKey={setAdminKey}
+            tenantId={tenantId}
+            tenants={tenants}
+            busy={busy}
+            onRefresh={refreshTenants}
+            onError={setError}
+          />
         )}
       </main>
     </div>
@@ -553,6 +615,130 @@ function KnowledgeBase(props: {
   );
 }
 
+function OnyxWorkspace(props: {
+  apiKey: string;
+  setApiKey: (value: string) => void;
+  userId: string;
+  setUserId: (value: string) => void;
+  message: string;
+  setMessage: (value: string) => void;
+  sourceTypes: string;
+  setSourceTypes: (value: string) => void;
+  documentSets: string;
+  setDocumentSets: (value: string) => void;
+  deepResearch: boolean;
+  setDeepResearch: (value: boolean) => void;
+  busy: string | null;
+  result: OnyxChatResponse | null;
+  onSubmit: (event: FormEvent) => void;
+}) {
+  return (
+    <section className="two-column">
+      <div className="work-panel large">
+        <div className="panel-header">
+          <div>
+            <p className="eyebrow">Onyx bridge</p>
+            <h2>Enterprise search across connected apps</h2>
+          </div>
+          <Database size={22} />
+        </div>
+        <form onSubmit={props.onSubmit} className="form-stack">
+          <div className="form-grid">
+            <label>
+              API key
+              <input value={props.apiKey} onChange={(event) => props.setApiKey(event.target.value)} />
+            </label>
+            <label>
+              User id
+              <input value={props.userId} onChange={(event) => props.setUserId(event.target.value)} />
+            </label>
+            <label className="checkbox-field">
+              <input
+                type="checkbox"
+                checked={props.deepResearch}
+                onChange={(event) => props.setDeepResearch(event.target.checked)}
+              />
+              Deep research
+            </label>
+          </div>
+          <label>
+            Question
+            <textarea value={props.message} onChange={(event) => props.setMessage(event.target.value)} rows={7} />
+          </label>
+          <div className="form-grid two">
+            <label>
+              Source types
+              <input value={props.sourceTypes} onChange={(event) => props.setSourceTypes(event.target.value)} />
+            </label>
+            <label>
+              Document sets
+              <input value={props.documentSets} onChange={(event) => props.setDocumentSets(event.target.value)} />
+            </label>
+          </div>
+          <button className="primary" disabled={props.busy === "onyx"}>
+            <Search size={18} /> {props.busy === "onyx" ? "Searching Onyx..." : "Run enterprise search"}
+          </button>
+        </form>
+      </div>
+      <div className="work-panel">
+        <p className="eyebrow">Why Onyx</p>
+        <h3>What this adds to the platform</h3>
+        <ul className="check-list">
+          <li>Connector-backed search across tools like GitHub, Slack, Confluence, Drive, Jira, and more</li>
+          <li>Optional deep research for multi-step internal knowledge work</li>
+          <li>Gateway-controlled access, tenant checks, rate limits, and tracing before Onyx is called</li>
+          <li>A clean upgrade path beyond the lightweight local RAG runtime</li>
+        </ul>
+      </div>
+      <OnyxResultPanel result={props.result} />
+    </section>
+  );
+}
+
+function OnyxResultPanel({ result }: { result: OnyxChatResponse | null }) {
+  return (
+    <div className="work-panel result-panel">
+      <p className="eyebrow">Enterprise answer</p>
+      {result ? (
+        <>
+          <h2>{result.answer}</h2>
+          <div className="run-meta">
+            <span>{result.provider}</span>
+            <span>{result.latency_ms} ms</span>
+            {result.message_id && <span>message {result.message_id}</span>}
+          </div>
+          <OnyxCitationList citations={result.citations} />
+        </>
+      ) : (
+        <p className="muted">Connect global Onyx env vars or configure a tenant secret reference, then ask a connector-backed enterprise search question.</p>
+      )}
+    </div>
+  );
+}
+
+function OnyxCitationList({ citations }: { citations: OnyxCitation[] }) {
+  if (citations.length === 0) {
+    return <p className="muted">No Onyx citations returned.</p>;
+  }
+  return (
+    <div className="citation-list">
+      {citations.map((citation, index) => (
+        <article className="citation" key={citation.document_id ?? `${citation.title}-${index}`}>
+          <strong>[{index + 1}] {citation.title}</strong>
+          <span>{citation.source_type ?? "source"} / {citation.document_id ?? "document"}</span>
+          {citation.link ? (
+            <a className="inline-link" href={citation.link} target="_blank" rel="noreferrer">
+              <ExternalLink size={14} /> Open source
+            </a>
+          ) : (
+            <p className="muted">No source link provided.</p>
+          )}
+        </article>
+      ))}
+    </div>
+  );
+}
+
 function AgentWorkflows(props: {
   apiKey: string;
   setApiKey: (value: string) => void;
@@ -693,10 +879,64 @@ function MiniList({ title, items }: { title: string; items: string[] }) {
 function AdminPanel(props: {
   adminKey: string;
   setAdminKey: (value: string) => void;
+  tenantId: string;
   tenants: Tenant[];
   busy: string | null;
   onRefresh: () => void;
+  onError: (value: string | null) => void;
 }) {
+  const [onyxConfig, setOnyxConfig] = useState<OnyxTenantConfig | null>(null);
+  const [onyxBaseUrl, setOnyxBaseUrl] = useState("");
+  const [onyxApiKeySecretRef, setOnyxApiKeySecretRef] = useState("");
+  const [onyxDocumentSets, setOnyxDocumentSets] = useState("");
+  const [onyxSourceTypes, setOnyxSourceTypes] = useState("");
+  const [onyxDeepResearch, setOnyxDeepResearch] = useState(false);
+  const [onyxEnabled, setOnyxEnabled] = useState(false);
+  const [localBusy, setLocalBusy] = useState<string | null>(null);
+
+  async function loadOnyxConfig() {
+    setLocalBusy("load-onyx");
+    props.onError(null);
+    try {
+      const config = await getOnyxTenantConfig({ adminApiKey: props.adminKey, tenantId: props.tenantId });
+      setOnyxConfig(config);
+      setOnyxBaseUrl(config.base_url ?? "");
+      setOnyxApiKeySecretRef(config.api_key_secret_ref ?? "");
+      setOnyxDocumentSets(config.document_sets.join(", "));
+      setOnyxSourceTypes(config.source_types.join(", "));
+      setOnyxDeepResearch(config.deep_research_enabled);
+      setOnyxEnabled(config.is_enabled);
+    } catch (err) {
+      props.onError(err instanceof Error ? err.message : "Onyx config lookup failed.");
+    } finally {
+      setLocalBusy(null);
+    }
+  }
+
+  async function saveOnyxConfig(event: FormEvent) {
+    event.preventDefault();
+    setLocalBusy("save-onyx");
+    props.onError(null);
+    try {
+      const config = await saveOnyxTenantConfig({
+        adminApiKey: props.adminKey,
+        tenantId: props.tenantId,
+        baseUrl: onyxBaseUrl,
+        apiKeySecretRef: onyxApiKeySecretRef,
+        documentSets: parseCsv(onyxDocumentSets),
+        sourceTypes: parseCsv(onyxSourceTypes),
+        deepResearchEnabled: onyxDeepResearch,
+        isEnabled: onyxEnabled
+      });
+      setOnyxConfig(config);
+      setOnyxApiKeySecretRef(config.api_key_secret_ref ?? "");
+    } catch (err) {
+      props.onError(err instanceof Error ? err.message : "Onyx config save failed.");
+    } finally {
+      setLocalBusy(null);
+    }
+  }
+
   return (
     <section className="two-column">
       <div className="work-panel">
@@ -732,6 +972,68 @@ function AdminPanel(props: {
             ))
           )}
         </div>
+      </div>
+      <div className="work-panel large">
+        <div className="panel-header">
+          <div>
+            <p className="eyebrow">Tenant Onyx config</p>
+            <h2>Enterprise search routing</h2>
+          </div>
+          <Database size={22} />
+        </div>
+        <form onSubmit={saveOnyxConfig} className="form-stack">
+          <div className="form-grid">
+            <label>
+              Tenant
+              <input value={props.tenantId} readOnly />
+            </label>
+            <label>
+              Onyx base URL
+              <input value={onyxBaseUrl} onChange={(event) => setOnyxBaseUrl(event.target.value)} placeholder="http://localhost:3000" />
+            </label>
+            <label>
+              Onyx secret reference
+              <input
+                value={onyxApiKeySecretRef}
+                onChange={(event) => setOnyxApiKeySecretRef(event.target.value)}
+                placeholder="env:ONYX_TENANT_A_API_KEY"
+              />
+            </label>
+          </div>
+          <div className="form-grid two">
+            <label>
+              Default document sets
+              <input value={onyxDocumentSets} onChange={(event) => setOnyxDocumentSets(event.target.value)} placeholder="platform, security" />
+            </label>
+            <label>
+              Default source types
+              <input value={onyxSourceTypes} onChange={(event) => setOnyxSourceTypes(event.target.value)} placeholder="github, confluence" />
+            </label>
+          </div>
+          <div className="form-grid two">
+            <label className="checkbox-field">
+              <input type="checkbox" checked={onyxEnabled} onChange={(event) => setOnyxEnabled(event.target.checked)} />
+              Enable tenant Onyx override
+            </label>
+            <label className="checkbox-field">
+              <input type="checkbox" checked={onyxDeepResearch} onChange={(event) => setOnyxDeepResearch(event.target.checked)} />
+              Enable deep research by default
+            </label>
+          </div>
+          <div className="button-row">
+            <button className="secondary" type="button" onClick={loadOnyxConfig} disabled={localBusy === "load-onyx"}>
+              <RefreshCcw size={18} /> {localBusy === "load-onyx" ? "Loading..." : "Load Onyx config"}
+            </button>
+            <button className="primary" disabled={localBusy === "save-onyx"}>
+              <KeyRound size={18} /> {localBusy === "save-onyx" ? "Saving..." : "Save Onyx config"}
+            </button>
+          </div>
+          {onyxConfig && (
+            <p className="muted">
+              Current status: {onyxConfig.is_enabled ? "enabled" : "disabled"} / secret ref {onyxConfig.has_secret_ref ? "configured" : "missing"}
+            </p>
+          )}
+        </form>
       </div>
     </section>
   );
@@ -820,6 +1122,8 @@ function titleForView(view: View): string {
       return "Chat & Grounded RAG";
     case "knowledge":
       return "Knowledge Base";
+    case "onyx":
+      return "Enterprise Search";
     case "agents":
       return "Developer Agents";
     case "admin":
@@ -827,4 +1131,11 @@ function titleForView(view: View): string {
     default:
       return "Runtime Dashboard";
   }
+}
+
+function parseCsv(value: string): string[] {
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
 }

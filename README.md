@@ -15,7 +15,7 @@
 
 <p align="center">
   <img alt="CI" src="https://img.shields.io/badge/CI-configured-blue?style=flat-square">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-40%20passing%20%2B%201%20skipped-brightgreen?style=flat-square">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-49%20passing%20%2B%201%20skipped-brightgreen?style=flat-square">
   <img alt="Gateway" src="https://img.shields.io/badge/gateway-auth%20%7C%20routing%20%7C%20governance-0f766e?style=flat-square">
   <img alt="RAG" src="https://img.shields.io/badge/RAG-tenant%20scoped%20citations-0f766e?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/license-portfolio-lightgrey?style=flat-square">
@@ -116,6 +116,7 @@ The gateway is the control point. Chat, RAG, and developer-agent calls all pass 
 - **Provider abstraction**: mock provider for tests, OpenAI-compatible hosted models, and Ollama local models.
 - **Local LLM support**: run models such as `medgemma:4b`, Llama, Qwen, Mistral, Gemma, Phi, DeepSeek, and CodeLlama through Ollama.
 - **Grounded RAG**: ingest tenant documents, retrieve citations, and force citation-aware answers.
+- **Onyx bridge**: optionally call a self-hosted Onyx instance for connector-backed enterprise search with per-tenant document-set defaults.
 - **Developer agents**: specialized senior-engineer modes for architecture, coding plans, code review, debugging, and incidents.
 - **Governance hooks**: prompt policy checks, raw prompt minimization, request hashing, tenant-aware usage and latency metadata.
 - **Operations-ready**: Docker Compose, smoke tests, health checks, Prometheus metrics, OpenTelemetry traces, Kubernetes manifests.
@@ -279,8 +280,11 @@ GET  /health
 POST /v1/chat/completions
 POST /v1/rag/query
 POST /v1/agents/run
+POST /v1/onyx/chat
 GET  /admin/tenants
 PUT  /admin/tenants/{tenant_id}
+GET  /admin/tenants/{tenant_id}/onyx-config
+PUT  /admin/tenants/{tenant_id}/onyx-config
 POST /admin/api-keys
 GET  /metrics
 ```
@@ -351,7 +355,7 @@ npm run build
 Current local verification:
 
 ```text
-AI Gateway: 32 passed, 1 skipped
+AI Gateway: 41 passed, 1 skipped
 RAG Runtime: 8 passed
 Web Console: production build passed
 Docker stack smoke test: passed
@@ -366,6 +370,8 @@ Docker stack smoke test: passed
 | [Security Model](docs/security-model.md) | Tenant isolation, API keys, prompt/data handling |
 | [RAG Runtime](docs/rag-runtime.md) | Ingestion, retrieval, citations, and extension path |
 | [Local LLMs and Agents](docs/local-llms-and-agents.md) | Ollama, MedGemma, local model workflows |
+| [Onyx Integration](docs/onyx-integration.md) | Optional Onyx bridge for enterprise search and connector-backed answers |
+| [Connector Lifecycle](docs/connector-lifecycle.md) | Onyx-inspired load, poll, slim-check, and event connector design for local RAG |
 | [Observability](docs/observability.md) | Prometheus, Grafana, OpenTelemetry |
 | [Deployment](docs/deployment.md) | Docker and Kubernetes deployment notes |
 | [Operational Runbook](docs/operational-runbook.md) | Local troubleshooting and operations |

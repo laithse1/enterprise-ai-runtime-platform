@@ -347,6 +347,10 @@ h3 {
   gap: 12px;
 }
 
+.form-grid.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 label {
   display: grid;
   gap: 7px;
@@ -365,6 +369,25 @@ select {
   color: #172026;
   padding: 11px 12px;
   resize: vertical;
+}
+
+input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #0f766e;
+  padding: 0;
+}
+
+.checkbox-field {
+  min-height: 71px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: end;
+  border: 1px solid #d5dfde;
+  border-radius: 8px;
+  background: #fbfdfd;
+  padding: 11px 12px;
 }
 
 textarea {
@@ -445,6 +468,19 @@ code {
 .citation p {
   margin: 0;
   color: #2f4240;
+}
+
+.inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #0f766e;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.inline-link:hover {
+  text-decoration: underline;
 }
 
 .agent-grid {
@@ -598,6 +634,7 @@ code {
 
   .nav-list,
   .form-grid,
+  .form-grid.two,
   .flow-line {
     grid-template-columns: 1fr;
   }

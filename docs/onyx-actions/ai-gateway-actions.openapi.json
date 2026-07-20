@@ -1,0 +1,175 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Enterprise AI Runtime Gateway Actions",
+    "version": "0.1.0",
+    "description": "Scoped OpenAPI action spec for letting Onyx agents call governed AI Gateway endpoints."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8000",
+      "description": "Local AI Gateway"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "RuntimeApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      }
+    },
+    "schemas": {
+      "ChatMessage": {
+        "type": "object",
+        "required": ["role", "content"],
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": ["system", "user", "assistant"]
+          },
+          "content": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "RuntimeApiKey": []
+    }
+  ],
+  "paths": {
+    "/v1/chat/completions": {
+      "post": {
+        "operationId": "sendGovernedChatCompletion",
+        "summary": "Send a governed chat request through the AI Gateway",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tenant_id", "user_id", "model", "messages"],
+                "properties": {
+                  "tenant_id": { "type": "string" },
+                  "user_id": { "type": "string" },
+                  "model": { "type": "string" },
+                  "messages": {
+                    "type": "array",
+                    "items": { "$ref": "#/components/schemas/ChatMessage" }
+                  },
+                  "temperature": { "type": "number", "default": 0.2 },
+                  "max_tokens": { "type": "integer", "default": 500 },
+                  "metadata": { "type": "object", "additionalProperties": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Chat response" }
+        }
+      }
+    },
+    "/v1/rag/query": {
+      "post": {
+        "operationId": "sendGroundedRagQuery",
+        "summary": "Ask a citation-aware RAG question through the AI Gateway",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tenant_id", "user_id", "model", "query"],
+                "properties": {
+                  "tenant_id": { "type": "string" },
+                  "user_id": { "type": "string" },
+                  "model": { "type": "string" },
+                  "query": { "type": "string" },
+                  "top_k": { "type": "integer", "default": 4 },
+                  "require_citations": { "type": "boolean", "default": true },
+                  "metadata_filter": { "type": "object", "additionalProperties": true },
+                  "temperature": { "type": "number", "default": 0.1 },
+                  "max_tokens": { "type": "integer", "default": 500 },
+                  "metadata": { "type": "object", "additionalProperties": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Grounded answer with citations" }
+        }
+      }
+    },
+    "/v1/agents/run": {
+      "post": {
+        "operationId": "runDeveloperAgent",
+        "summary": "Run a specialized developer agent through gateway controls",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tenant_id", "user_id", "model", "agent", "task"],
+                "properties": {
+                  "tenant_id": { "type": "string" },
+                  "user_id": { "type": "string" },
+                  "model": { "type": "string" },
+                  "agent": {
+                    "type": "string",
+                    "enum": ["systems_architect", "principal_engineer", "code_reviewer", "debugger", "incident_commander"]
+                  },
+                  "task": { "type": "string" },
+                  "context": { "type": "string" },
+                  "constraints": {
+                    "type": "array",
+                    "items": { "type": "string" }
+                  },
+                  "temperature": { "type": "number", "default": 0.15 },
+                  "max_tokens": { "type": "integer", "default": 1200 },
+                  "metadata": { "type": "object", "additionalProperties": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Structured developer-agent output" }
+        }
+      }
+    },
+    "/v1/onyx/chat": {
+      "post": {
+        "operationId": "askOnyxEnterpriseSearch",
+        "summary": "Ask Onyx enterprise search through this gateway bridge",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tenant_id", "user_id", "message"],
+                "properties": {
+                  "tenant_id": { "type": "string" },
+                  "user_id": { "type": "string" },
+                  "message": { "type": "string" },
+                  "search_filters": { "type": "object", "additionalProperties": true },
+                  "deep_research": { "type": "boolean", "default": false },
+                  "metadata": { "type": "object", "additionalProperties": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Onyx enterprise-search answer" }
+        }
+      }
+    }
+  }
+}

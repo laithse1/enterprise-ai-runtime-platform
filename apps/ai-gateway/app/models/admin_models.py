@@ -56,3 +56,25 @@ class ModelConfigResponse(BaseModel):
     max_tokens_limit: int
     created_at: datetime
     updated_at: datetime
+
+
+class OnyxTenantConfigUpsertRequest(BaseModel):
+    base_url: str | None = Field(default=None, max_length=512)
+    api_key_secret_ref: str | None = Field(default=None, max_length=512)
+    document_sets: list[str] = Field(default_factory=list, max_length=50)
+    source_types: list[str] = Field(default_factory=list, max_length=50)
+    deep_research_enabled: bool = False
+    is_enabled: bool = True
+
+
+class OnyxTenantConfigResponse(BaseModel):
+    tenant_id: str
+    base_url: str | None
+    api_key_secret_ref: str | None
+    has_secret_ref: bool
+    document_sets: list[str]
+    source_types: list[str]
+    deep_research_enabled: bool
+    is_enabled: bool
+    created_at: datetime
+    updated_at: datetime
